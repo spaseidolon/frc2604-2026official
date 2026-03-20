@@ -24,10 +24,6 @@ import edu.wpi.first.wpilibj.TimedRobot;
 //import edu.wpi.first.wpilibj.drive.DifferentialDrive;
 //import edu.wpi.first.wpilibj.motorcontrol.PWMSparkMax;
 
-/**
- * This is a demo program showing the use of the DifferentialDrive class, specifically it contains
- * the code necessary to operate a robot with tank drive.
- */
 public class Robot extends TimedRobot {
  // private final DifferentialDrive m_robotDrive;
   private final Joystick j_driver;
@@ -48,7 +44,7 @@ public class Robot extends TimedRobot {
   //Constants
   private final double c_shootPower = 0.5;
   private final double c_intakeDeployPower = 0.3;
-  private final double c_intakePower = 0.6;
+  private final double c_intakePower = 0.8;
 
 
   //Drivetrain Initialization
@@ -93,12 +89,14 @@ public class Robot extends TimedRobot {
     m_rightDriveMotor2.getConfigurator().apply(rightDriveMotorConfiguration);
 
     //Intake Motor Config
-    
+    intakeConfiguration.CurrentLimits.StatorCurrentLimit = 40;
+    intakeConfiguration.CurrentLimits.StatorCurrentLimitEnable = true;
     m_Intake.getConfigurator().apply(intakeConfiguration);
 
     //Intake Deploy Config
     intakeDeployConfig.smartCurrentLimit(5);
-    m_IntakeDeploy.configure(intakeDeployConfig, ResetMode.kNoResetSafeParameters, PersistMode.kPersistParameters);
+    intakeDeployConfig.secondaryCurrentLimit(10);
+    //m_IntakeDeploy.configure(intakeDeployConfig, ResetMode.kNoResetSafeParameters, PersistMode.kPersistParameters);
 
 
     //Shooter Config
@@ -122,11 +120,11 @@ public class Robot extends TimedRobot {
     //Drivetrain logic
 
     double leftOutput = j_driver.getRawAxis(driverLeftAxis);
-    leftOutput = leftOutput*leftOutput;
+    //leftOutput = leftOutput*leftOutput;
     leftOutput = leftOutput*(1-j_driver.getRawAxis(driverSplitAxis));
 
     double rightOutput = j_driver.getRawAxis(driverRightAxis);
-    rightOutput = rightOutput*rightOutput;
+    //rightOutput = rightOutput*rightOutput;
     rightOutput = rightOutput*(1-j_driver.getRawAxis(driverSplitAxis));
 
 
@@ -146,6 +144,8 @@ public class Robot extends TimedRobot {
     intakeDeploy = j_operator.getRawButton(operatorIntakeRun) ? true : intakeDeploy;
     intakeRun = j_operator.getRawButton(operatorIntakeRun) ? true : intakeRun;
     intakeRun = j_operator.getRawButton(operatorShooterRun) ? true : intakeRun;
+
+    shooterRun = j_operator.getRawButton(operatorShooterRun) ? true : shooterRun;
   
 
 
