@@ -48,6 +48,7 @@ public class Robot extends TimedRobot {
   private final double c_intakeDeployPower = 0.6;
   private final double c_intakeRunPower = 1;
   private final double c_intakeBurpPower = -1;
+  private final double c_indexPower = 0.7;
 
 
   //Drivetrain Initialization
@@ -63,6 +64,10 @@ public class Robot extends TimedRobot {
   //Shooter Initialization
   private final TalonFX m_Shooter = new TalonFX(8);
   private TalonFXConfiguration shooterConfiguration = new TalonFXConfiguration();
+
+  //Indexer Initialization
+  private final TalonFX m_Indexer = new TalonFX(9);
+  private TalonFXConfiguration indexerConfiguration = new TalonFXConfiguration();
 
 
   //Intake Initialization
@@ -93,7 +98,7 @@ public class Robot extends TimedRobot {
     m_rightDriveMotor2.getConfigurator().apply(rightDriveMotorConfiguration);//push to motor
 
     //Intake Motor Config
-    intakeConfiguration.CurrentLimits.StatorCurrentLimit = 55; //set to 55 - want the intake to stall before it slips, to avoid game piece damage
+    intakeConfiguration.CurrentLimits.StatorCurrentLimit = 65; //set to 55 - want the intake to stall before it slips, to avoid game piece damage
     intakeConfiguration.CurrentLimits.StatorCurrentLimitEnable = true; //enforce torque limiting
   
     m_Intake.getConfigurator().apply(intakeConfiguration); //push to motor
@@ -111,7 +116,14 @@ public class Robot extends TimedRobot {
     shooterConfiguration.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
     //push to motor
     m_Shooter.getConfigurator().apply(shooterConfiguration); //push to motor
-    
+
+    //Indexer Config
+    indexerConfiguration.CurrentLimits.StatorCurrentLimit = 120; //set to 120 for max performance - indexer needs the torque to start under load - max safe sustained stator current for Kraken x60 120A
+    indexerConfiguration.CurrentLimits.StatorCurrentLimitEnable = true;//enforce torque limiting
+    indexerConfiguration.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
+    //push to motor
+    //TODO: commented until indexer install is complete
+    //m_Indexer.getConfigurator().apply(indexerConfiguration);
 
     //m_robotDrive = new DifferentialDrive(m_leftDriveMotor::setControl(DutyCycleOut leftOutput), m_rightDriveMotor::setControl);
     j_driver = new Joystick(0);
@@ -152,8 +164,12 @@ public class Robot extends TimedRobot {
     boolean intakeDeploy = false;
     boolean intakeReturn = false; 
     boolean intakeBurp = false;
+    boolean indexerRun = false;
+
     double intakeDeployPower = 0;
     double intakePower = 0;
+    double indexPower = 0;
+
 
     
     
@@ -166,11 +182,18 @@ public class Robot extends TimedRobot {
     intakeRun = j_operator.getRawButton(operatorIntakeBurp) ? true : intakeRun;
 
 
-
+    //intake burp logic - reverse motor direction when burping
     intakePower = intakeRun ? c_intakeRunPower : intakePower;
     intakePower = intakeBurp ? c_intakeBurpPower : intakePower;
 
 
+    //indexer run logic
+    indexerRun = shooterRun ? true : indexerRun;
+    indexerRun = intakeBurp ? true : indexerRun;
+
+    //indexer burp logic - reverse motor direction when burping
+    indexPower = indexerRun ? c_indexPower : indexPower;
+    indexPower = intakeBurp ? -c_indexPower : indexPower;
 
 
     //intake deploy/return logic
@@ -186,6 +209,8 @@ public class Robot extends TimedRobot {
     m_Shooter.setControl(new DutyCycleOut(shooterRun ? c_shootPower : 0));
     m_Intake.setControl(new DutyCycleOut(intakeRun ? intakePower : 0));
     m_IntakeDeploy.set(intakePower);
+    //TODO: commented out until indexer install is complete
+    //m_Indexer.setControl(new DutyCycleOut(indexerRun ? indexPower : 0));
 
 
   }
