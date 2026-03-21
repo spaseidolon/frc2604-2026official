@@ -31,21 +31,23 @@ public class Robot extends TimedRobot {
 
 
   //Controls Mapping
-  private final int driverLeftAxis = 1;
-  private final int driverRightAxis = 5;
+  private final int driverLeftAxis = 1; //Left stick Y axis drive left side
+  private final int driverRightAxis = 5; //Right stick Y axis drive right side
 
-  private final int driverSplitAxis = 2;
+  private final int driverSplitAxis = 2; //Left trigger for driveline sensitivity splitter
 
 
-  private final int operatorIntakeRun = 1;
-  private final int operatorShooterRun = 6;
-  private final int operatorIntakeReturn = 2;
+  private final int operatorIntakeRun = 1; // A-button run intake
+  private final int operatorShooterRun = 6; //Right bumper run shooter
+  private final int operatorIntakeReturn = 2; //B-button return intake
+  private final int operatorIntakeBurp = 4; //Y-button to burp intake
 
 
   //Constants
   private final double c_shootPower = 0.7;
   private final double c_intakeDeployPower = 0.6;
-  private final double c_intakePower = 1;
+  private final double c_intakeRunPower = 1;
+  private final double c_intakeBurpPower = -1;
 
 
   //Drivetrain Initialization
@@ -149,6 +151,8 @@ public class Robot extends TimedRobot {
     boolean intakeRun = false;
     boolean intakeDeploy = false;
     boolean intakeReturn = false; 
+    boolean intakeBurp = false;
+    double intakeDeployPower = 0;
     double intakePower = 0;
 
     
@@ -159,19 +163,28 @@ public class Robot extends TimedRobot {
     //intake spindle run logic
     intakeRun = j_operator.getRawButton(operatorIntakeRun) ? true : intakeRun;
     intakeRun = shooterRun ? true : intakeRun; //force intake running when shooter running
+    intakeRun = j_operator.getRawButton(operatorIntakeBurp) ? true : intakeRun;
+
+
+
+    intakePower = intakeRun ? c_intakeRunPower : intakePower;
+    intakePower = intakeBurp ? c_intakeBurpPower : intakePower;
+
+
+
 
     //intake deploy/return logic
     intakeReturn = j_operator.getRawButton(operatorIntakeReturn) ? true : intakeReturn;
     intakeDeploy = j_operator.getRawButton(operatorIntakeRun) ? true : intakeDeploy;
     intakeDeploy = shooterRun ? true : intakeDeploy; // force intake downforce when shooter running
     //intake deploy/return power setter
-    intakePower = intakeDeploy ? c_intakeDeployPower : intakePower;
-    intakePower = intakeReturn ? -c_intakeDeployPower : intakePower; //reverse intake when retracting
+    intakeDeployPower = intakeDeploy ? c_intakeDeployPower : intakeDeployPower;
+    intakeDeployPower = intakeReturn ? -c_intakeDeployPower : intakeDeployPower; //reverse intake when retracting
 
 
     //push logical states to motors
     m_Shooter.setControl(new DutyCycleOut(shooterRun ? c_shootPower : 0));
-    m_Intake.setControl(new DutyCycleOut(intakeRun ? c_intakePower : 0));
+    m_Intake.setControl(new DutyCycleOut(intakeRun ? intakePower : 0));
     m_IntakeDeploy.set(intakePower);
 
 
