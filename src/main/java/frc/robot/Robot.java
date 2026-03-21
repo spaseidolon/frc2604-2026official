@@ -43,9 +43,9 @@ public class Robot extends TimedRobot {
 
 
   //Constants
-  private final double c_shootPower = 0.5;
-  private final double c_intakeDeployPower = 0.3;
-  private final double c_intakePower = 0.8;
+  private final double c_shootPower = 0.7;
+  private final double c_intakeDeployPower = 0.6;
+  private final double c_intakePower = 1;
 
 
   //Drivetrain Initialization
@@ -91,7 +91,7 @@ public class Robot extends TimedRobot {
     m_rightDriveMotor2.getConfigurator().apply(rightDriveMotorConfiguration);//push to motor
 
     //Intake Motor Config
-    intakeConfiguration.CurrentLimits.StatorCurrentLimit = 40; //set to 40 - want the intake to stall before it slips, to avoid game piece damage
+    intakeConfiguration.CurrentLimits.StatorCurrentLimit = 55; //set to 55 - want the intake to stall before it slips, to avoid game piece damage
     intakeConfiguration.CurrentLimits.StatorCurrentLimitEnable = true; //enforce torque limiting
   
     m_Intake.getConfigurator().apply(intakeConfiguration); //push to motor
@@ -151,18 +151,22 @@ public class Robot extends TimedRobot {
     boolean intakeReturn = false; 
     double intakePower = 0;
 
-    //intake deploy/return logic
-    intakeReturn = j_operator.getRawButton(operatorIntakeReturn) ? true : intakeReturn;
-    intakeDeploy = j_operator.getRawButton(operatorIntakeRun) ? true : intakeDeploy;
-    //intake spindle run logic
-    intakeRun = j_operator.getRawButton(operatorIntakeRun) ? true : intakeRun;
-    intakeRun = j_operator.getRawButton(operatorShooterRun) ? true : intakeRun;
+    
+    
     //shooter spindle run logic
     shooterRun = j_operator.getRawButton(operatorShooterRun) ? true : shooterRun;
   
+    //intake spindle run logic
+    intakeRun = j_operator.getRawButton(operatorIntakeRun) ? true : intakeRun;
+    intakeRun = shooterRun ? true : intakeRun; //force intake running when shooter running
+
+    //intake deploy/return logic
+    intakeReturn = j_operator.getRawButton(operatorIntakeReturn) ? true : intakeReturn;
+    intakeDeploy = j_operator.getRawButton(operatorIntakeRun) ? true : intakeDeploy;
+    intakeDeploy = shooterRun ? true : intakeDeploy; // force intake downforce when shooter running
     //intake deploy/return power setter
     intakePower = intakeDeploy ? c_intakeDeployPower : intakePower;
-    intakePower = intakeReturn ? -c_intakeDeployPower : intakePower;
+    intakePower = intakeReturn ? -c_intakeDeployPower : intakePower; //reverse intake when retracting
 
 
     //push logical states to motors
