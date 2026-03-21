@@ -11,8 +11,8 @@ import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 //import com.ctre.phoenix6.signals.MotorAlignmentValue;
-import com.revrobotics.PersistMode;
-import com.revrobotics.ResetMode;
+//import com.revrobotics.PersistMode;
+//import com.revrobotics.ResetMode;
 import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkMaxConfig;
@@ -39,6 +39,7 @@ public class Robot extends TimedRobot {
 
   private final int operatorIntakeRun = 1;
   private final int operatorShooterRun = 6;
+  private final int operatorIntakeReturn = 2;
 
 
   //Constants
@@ -74,36 +75,40 @@ public class Robot extends TimedRobot {
   public Robot() {
     //Left Drive config
     leftDriveMotorConfiguration.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
-    leftDriveMotorConfiguration.CurrentLimits.StatorCurrentLimit = 100;
-    leftDriveMotorConfiguration.CurrentLimits.StatorCurrentLimitEnable = true;
-    leftDriveMotorConfiguration.MotorOutput.DutyCycleNeutralDeadband = 0.1;
-    m_leftDriveMotor.getConfigurator().apply(leftDriveMotorConfiguration);
-    m_leftDriveMotor2.getConfigurator().apply(leftDriveMotorConfiguration);
+    leftDriveMotorConfiguration.CurrentLimits.StatorCurrentLimit = 100; //torque limiting - should be safe up to 120A - capped at 100 for better thermals
+    leftDriveMotorConfiguration.CurrentLimits.StatorCurrentLimitEnable = true; //require stator current limit to be enforced
+    leftDriveMotorConfiguration.MotorOutput.DutyCycleNeutralDeadband = 0.1; // 10% deadband to avoid near-stall operation
+    m_leftDriveMotor.getConfigurator().apply(leftDriveMotorConfiguration);//push to motor
+    m_leftDriveMotor2.getConfigurator().apply(leftDriveMotorConfiguration);//push to motor
+
+
     //Right Drive config
     //Copies all common configs from left side
     rightDriveMotorConfiguration = leftDriveMotorConfiguration;
     //Switches inversion
     rightDriveMotorConfiguration.MotorOutput.Inverted = InvertedValue.CounterClockwise_Positive;
-    //Push to controllers
-    m_rightDriveMotor.getConfigurator().apply(rightDriveMotorConfiguration);
-    m_rightDriveMotor2.getConfigurator().apply(rightDriveMotorConfiguration);
+    m_rightDriveMotor.getConfigurator().apply(rightDriveMotorConfiguration);//push to motor
+    m_rightDriveMotor2.getConfigurator().apply(rightDriveMotorConfiguration);//push to motor
 
     //Intake Motor Config
-    intakeConfiguration.CurrentLimits.StatorCurrentLimit = 40;
-    intakeConfiguration.CurrentLimits.StatorCurrentLimitEnable = true;
-    m_Intake.getConfigurator().apply(intakeConfiguration);
+    intakeConfiguration.CurrentLimits.StatorCurrentLimit = 40; //set to 40 - want the intake to stall before it slips, to avoid game piece damage
+    intakeConfiguration.CurrentLimits.StatorCurrentLimitEnable = true; //enforce torque limiting
+  
+    m_Intake.getConfigurator().apply(intakeConfiguration); //push to motor
 
     //Intake Deploy Config
-    intakeDeployConfig.smartCurrentLimit(5);
-    intakeDeployConfig.secondaryCurrentLimit(10);
+    intakeDeployConfig.smartCurrentLimit(5); //sustained current limit for neo550 - motor burns out at 12A
+    intakeDeployConfig.secondaryCurrentLimit(10); //surge current limit for neo550 - motor burns out at 12A
+    //TODO : intake deploy config commented out due to crash when pushing config - suspect command executes before Spark finishes booting
     //m_IntakeDeploy.configure(intakeDeployConfig, ResetMode.kNoResetSafeParameters, PersistMode.kPersistParameters);
 
 
     //Shooter Config
-    shooterConfiguration.CurrentLimits.StatorCurrentLimit = 50;
-    shooterConfiguration.CurrentLimits.StatorCurrentLimitEnable = true;
+    shooterConfiguration.CurrentLimits.StatorCurrentLimit = 50; //set to 50 for power management - want shooter to spool quickly but don't want it to chug power on inrush
+    shooterConfiguration.CurrentLimits.StatorCurrentLimitEnable = true;//enforce torque limiting
     shooterConfiguration.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
-    m_Shooter.getConfigurator().apply(shooterConfiguration);
+    //push to motor
+    m_Shooter.getConfigurator().apply(shooterConfiguration); //push to motor
     
 
     //m_robotDrive = new DifferentialDrive(m_leftDriveMotor::setControl(DutyCycleOut leftOutput), m_rightDriveMotor::setControl);
@@ -118,40 +123,52 @@ public class Robot extends TimedRobot {
   public void teleopPeriodic() {
 
     //Drivetrain logic
-
+    //joystick get
     double leftOutput = j_driver.getRawAxis(driverLeftAxis);
-    //leftOutput = leftOutput*leftOutput;
-    leftOutput = leftOutput*(1-j_driver.getRawAxis(driverSplitAxis));
+    //Splitter factoring - scaales sensitivity down to 10% at full depression of trigger
+    leftOutput = leftOutput*(1-(j_driver.getRawAxis(driverSplitAxis)*0.9));
 
+    //joystick get
     double rightOutput = j_driver.getRawAxis(driverRightAxis);
-    //rightOutput = rightOutput*rightOutput;
-    rightOutput = rightOutput*(1-j_driver.getRawAxis(driverSplitAxis));
+    //Splitter factoring - scales sensitivity down to 10% at full depression of trigger
+    rightOutput = rightOutput*(1-(j_driver.getRawAxis(driverSplitAxis)*0.9));
 
 
-
+    //push logical states to motors
     m_leftDriveMotor.setControl(new DutyCycleOut(leftOutput));
     m_leftDriveMotor2.setControl(new DutyCycleOut(leftOutput));
     m_rightDriveMotor.setControl(new DutyCycleOut(rightOutput));
     m_rightDriveMotor2.setControl(new DutyCycleOut(rightOutput));
 
+
+
+
+
     //Operator logic
-
-
     boolean shooterRun = false;
     boolean intakeRun = false;
     boolean intakeDeploy = false;
+    boolean intakeReturn = false; 
+    double intakePower = 0;
 
+    //intake deploy/return logic
+    intakeReturn = j_operator.getRawButton(operatorIntakeReturn) ? true : intakeReturn;
     intakeDeploy = j_operator.getRawButton(operatorIntakeRun) ? true : intakeDeploy;
+    //intake spindle run logic
     intakeRun = j_operator.getRawButton(operatorIntakeRun) ? true : intakeRun;
     intakeRun = j_operator.getRawButton(operatorShooterRun) ? true : intakeRun;
-
+    //shooter spindle run logic
     shooterRun = j_operator.getRawButton(operatorShooterRun) ? true : shooterRun;
   
+    //intake deploy/return power setter
+    intakePower = intakeDeploy ? c_intakeDeployPower : intakePower;
+    intakePower = intakeReturn ? -c_intakeDeployPower : intakePower;
 
 
+    //push logical states to motors
     m_Shooter.setControl(new DutyCycleOut(shooterRun ? c_shootPower : 0));
     m_Intake.setControl(new DutyCycleOut(intakeRun ? c_intakePower : 0));
-    m_IntakeDeploy.set(intakeDeploy ? c_intakeDeployPower : 0);
+    m_IntakeDeploy.set(intakePower);
 
 
   }
