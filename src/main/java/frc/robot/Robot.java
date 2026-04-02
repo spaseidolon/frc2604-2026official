@@ -17,6 +17,7 @@ import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.revrobotics.spark.config.SparkMaxConfig;
 
+import edu.wpi.first.cameraserver.CameraServer;
 //import edu.wpi.first.util.sendable.SendableRegistry;
 //import edu.wpi.first.wpilibj.DutyCycle;
 import edu.wpi.first.wpilibj.Joystick;
@@ -28,6 +29,9 @@ public class Robot extends TimedRobot {
  // private final DifferentialDrive m_robotDrive;
   private final Joystick j_driver;
   private final Joystick j_operator;
+
+  //Start Camera server for FPV cam
+  //private final Camera cam_FPV;
 
 
   //Controls Mapping
@@ -104,7 +108,7 @@ public class Robot extends TimedRobot {
     m_Intake.getConfigurator().apply(intakeConfiguration); //push to motor
 
     //Intake Deploy Config
-    intakeDeployConfig.smartCurrentLimit(5); //sustained current limit for neo550 - motor burns out at 12A
+    intakeDeployConfig.smartCurrentLimit(8); //sustained current limit for neo550 - motor burns out at 12A
     intakeDeployConfig.secondaryCurrentLimit(10); //surge current limit for neo550 - motor burns out at 12A
     //TODO : intake deploy config commented out due to crash when pushing config - suspect command executes before Spark finishes booting
     //m_IntakeDeploy.configure(intakeDeployConfig, ResetMode.kNoResetSafeParameters, PersistMode.kPersistParameters);
@@ -128,6 +132,11 @@ public class Robot extends TimedRobot {
     //m_robotDrive = new DifferentialDrive(m_leftDriveMotor::setControl(DutyCycleOut leftOutput), m_rightDriveMotor::setControl);
     j_driver = new Joystick(0);
     j_operator = new Joystick(1);
+
+    //cam_FPV = new Camera();
+    //Pipes FPV USB Camera feed to Dashboard
+    CameraServer.startAutomaticCapture(0);
+    
 
     //SendableRegistry.addChild(m_robotDrive, m_leftMotor);
     //SendableRegistry.addChild(m_robotDrive, m_rightMotor);
@@ -180,6 +189,7 @@ public class Robot extends TimedRobot {
     intakeRun = j_operator.getRawButton(operatorIntakeRun) ? true : intakeRun;
     intakeRun = shooterRun ? true : intakeRun; //force intake running when shooter running
     intakeRun = j_operator.getRawButton(operatorIntakeBurp) ? true : intakeRun;
+    intakeBurp = j_operator.getRawButton(operatorIntakeBurp) ? true : intakeBurp;
 
 
     //intake burp logic - reverse motor direction when burping
@@ -208,7 +218,7 @@ public class Robot extends TimedRobot {
     //push logical states to motors
     m_Shooter.setControl(new DutyCycleOut(shooterRun ? c_shootPower : 0));
     m_Intake.setControl(new DutyCycleOut(intakeRun ? intakePower : 0));
-    m_IntakeDeploy.set(intakePower);
+    m_IntakeDeploy.set(intakeDeployPower);
     //TODO: commented out until indexer install is complete
     //m_Indexer.setControl(new DutyCycleOut(indexerRun ? indexPower : 0));
 
